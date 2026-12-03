@@ -45,20 +45,38 @@ groups = {}
 for b in data:
     groups.setdefault(park_of(b["b"]), []).append(b)
 
-letters = "ABCDEFGHIJKLMNOPQRSTUVWXY"
+letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 def anon_code(i):
     L = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
     return L[i] if i < len(L) else "A" + L[i - len(L)]
+
+# 匿名映射持久化：已有楼栋保持编号稳定，新增楼栋追加下一个可用代号
+MAPF = os.path.join(BASE, "tenant_map.json")
+tmap = {}
+if os.path.exists(MAPF):
+    try:
+        tmap = json.load(open(MAPF, encoding="utf-8"))
+    except Exception:
+        tmap = {}
 
 anon_map = {}
 print("== 楼栋匿名映射 ==")
 for park in ["共和花园", "伍屋村", "梅龙苑", "其他"]:
     if park not in groups:
         continue
-    for i, b in enumerate(sorted(groups[park], key=lambda x: bld_num(x["b"]))):
-        anon = "%s·%s栋" % (park, anon_code(i))
+    idx = 0
+    for b in sorted(groups[park], key=lambda x: bld_num(x["b"])):
+        if b["b"] in tmap:
+            anon = tmap[b["b"]]
+        else:
+            while ("%s·%s栋" % (park, anon_code(idx))) in tmap.values():
+                idx += 1
+            anon = "%s·%s栋" % (park, anon_code(idx))
+            idx += 1
+            tmap[b["b"]] = anon
         anon_map[b["b"]] = anon
         print("  %s  ->  %s" % (b["b"], anon))
+json.dump(tmap, open(MAPF, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 
 BAD_KW = ["密码", "佣金", "红包", "已剔除", "已定", "已签", "已租",
           "价目表", "微信群", "管家", "结佣", "招租"]
